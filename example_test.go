@@ -5,9 +5,48 @@ package sfv_test
 
 import (
 	"fmt"
+	"net/http"
 
 	"github.com/micahhausler/sfv"
 )
+
+// A field defined as a List can hold Items and Inner Lists, each with
+// optional Parameters. Parse it from the header lines, walk the members with
+// type switches, and serialize it back to its canonical form.
+func Example() {
+	h := http.Header{}
+	h.Add("Example", `image/webp;q=0.9, ("east" "west");split`)
+	h.Add("Example", `text/html`)
+
+	list, err := sfv.ParseList(h.Values("Example")...)
+	if err != nil {
+		// The field must be ignored, per RFC 9651 Section 4.2.
+		panic(err)
+	}
+	for _, member := range list {
+		switch m := member.(type) {
+		case sfv.Item:
+			q := sfv.Decimal(1.0)
+			if v, ok := m.Params.Get("q"); ok {
+				q = v.(sfv.Decimal)
+			}
+			fmt.Printf("item %v with q=%v\n", m.Value, q)
+		case sfv.InnerList:
+			fmt.Printf("inner list of %d items\n", len(m.Items))
+		}
+	}
+
+	canonical, err := list.MarshalText()
+	if err != nil {
+		panic(err)
+	}
+	fmt.Println("canonical:", string(canonical))
+	// Output:
+	// item image/webp with q=0.9
+	// inner list of 2 items
+	// item text/html with q=1
+	// canonical: image/webp;q=0.9, ("east" "west");split, text/html
+}
 
 func ExampleParseList() {
 	list, err := sfv.ParseList(`sugar, tea;organic, rum`)
