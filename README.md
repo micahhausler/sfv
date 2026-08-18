@@ -39,7 +39,7 @@ dict := sfv.Dictionary{
     {Key: "a", Value: sfv.Item{Value: sfv.Bool(true)}},
     {Key: "b", Value: sfv.Item{
         Value:  sfv.Token("jpeg"),
-        Params: sfv.Parameters{{Key: "q", Value: sfv.Decimal(0.5)}},
+        Params: sfv.Parameters{{Key: "q", Value: sfv.MustParseDecimal("0.5")}},
     }},
 }
 text, err := dict.MarshalText() // a, b=jpeg;q=0.5

@@ -41,11 +41,6 @@ type Value interface {
 // 999,999,999,999,999 inclusive.
 type Integer int64
 
-// A Decimal is a number with an integer component of at most 12 digits and a
-// fractional component of at most three digits. Serialization rounds the
-// fractional component to three decimal places, rounding ties to even.
-type Decimal float64
-
 // A String is a sequence of printable ASCII characters (0x20 to 0x7E).
 type String string
 

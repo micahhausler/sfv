@@ -67,12 +67,19 @@ func FuzzMarshal(f *testing.F) {
 	f.Add("key", int64(999999999999999), 0.0025, "str\"ing", "tok/en", []byte{0xff}, "dïsplay", true)
 	f.Add("*k-2", int64(-1), 1e300, "\x00", "", []byte(nil), "\xff\xfe", false)
 	f.Fuzz(func(t *testing.T, key string, n int64, d float64, s, tok string, bin []byte, disp string, tru bool) {
+		// A Decimal cannot hold a non-finite or out-of-range value, so those
+		// are rejected here rather than at marshal time. Substitute zero so
+		// the rest of the structure keeps being exercised.
+		dec, err := DecimalFromFloat(d)
+		if err != nil {
+			dec = Decimal{}
+		}
 		dict := Dictionary{
 			{Key: key, Value: Item{Value: Bool(tru)}},
 			{Key: "k", Value: InnerList{
 				Items: []Item{
 					{Value: Integer(n)},
-					{Value: Decimal(d)},
+					{Value: dec},
 					{Value: Bytes(bin)},
 				},
 				Params: Parameters{

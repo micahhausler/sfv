@@ -220,6 +220,15 @@ func buildParams(t *testing.T, v any) Parameters {
 	return params
 }
 
+// unrepresentable stands in for an expected value the suite says must fail to
+// serialize but that this package refuses at construction instead. Both are a
+// refusal to emit the value, which is what must_fail asserts; the only
+// difference is how early it happens. Marshaling it fails because
+// appendBareItem rejects value types it does not know.
+type unrepresentable struct{}
+
+func (unrepresentable) isValue() {}
+
 func buildBare(t *testing.T, v any) Value {
 	t.Helper()
 	switch v := v.(type) {
@@ -230,7 +239,21 @@ func buildBare(t *testing.T, v any) Value {
 			if err != nil {
 				t.Fatal(err)
 			}
-			return Decimal(f)
+			// The suite's expected decimals include values carrying more than
+			// three fractional digits, which must be rounded, and values out
+			// of range, which must be refused. Rounding lives in
+			// DecimalFromFloat, so the harness goes through it rather than
+			// reimplementing the rule it is meant to be checking.
+			//
+			// Decoding to a float64 first is safe: every decimal in the suite
+			// sits well inside the 15 significant digits a float64 round-trips
+			// uniquely, so the value reaching DecimalFromFloat is the one the
+			// suite wrote down.
+			d, err := DecimalFromFloat(f)
+			if err != nil {
+				return unrepresentable{}
+			}
+			return d
 		}
 		n, err := v.Int64()
 		if err != nil {

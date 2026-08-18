@@ -26,7 +26,7 @@ func Example() {
 	for _, member := range list {
 		switch m := member.(type) {
 		case sfv.Item:
-			q := sfv.Decimal(1.0)
+			q := sfv.MustParseDecimal("1.0")
 			if v, ok := m.Params.Get("q"); ok {
 				q = v.(sfv.Decimal)
 			}
@@ -44,7 +44,7 @@ func Example() {
 	// Output:
 	// item image/webp with q=0.9
 	// inner list of 2 items
-	// item text/html with q=1
+	// item text/html with q=1.0
 	// canonical: image/webp;q=0.9, ("east" "west");split, text/html
 }
 
@@ -106,7 +106,7 @@ func ExampleDictionary_MarshalText() {
 		{Key: "a", Value: sfv.Item{Value: sfv.Bool(true)}},
 		{Key: "b", Value: sfv.Item{
 			Value:  sfv.Token("jpeg"),
-			Params: sfv.Parameters{{Key: "q", Value: sfv.Decimal(0.5)}},
+			Params: sfv.Parameters{{Key: "q", Value: sfv.MustParseDecimal("0.5")}},
 		}},
 		{Key: "c", Value: sfv.InnerList{
 			Items: []sfv.Item{{Value: sfv.Integer(1)}, {Value: sfv.Integer(2)}},

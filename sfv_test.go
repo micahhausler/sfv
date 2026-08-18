@@ -5,7 +5,6 @@ package sfv
 
 import (
 	"errors"
-	"math"
 	"testing"
 	"time"
 )
@@ -112,9 +111,8 @@ func TestMarshalErrors(t *testing.T) {
 	}{
 		{"integer too large", item(Integer(1_000_000_000_000_000))},
 		{"integer too small", item(Integer(-1_000_000_000_000_000))},
-		{"decimal NaN", item(Decimal(math.NaN()))},
-		{"decimal infinite", item(Decimal(math.Inf(1)))},
-		{"decimal out of range", item(Decimal(1e13))},
+		// A Decimal cannot hold a non-finite or out-of-range value at all, so
+		// there is nothing here for it to reject; see TestDecimalErrors.
 		{"non-ASCII string", item(String("caf\xc3\xa9"))},
 		{"control character in string", item(String("a\x00b"))},
 		{"empty token", item(Token(""))},

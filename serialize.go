@@ -7,7 +7,6 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
-	"math"
 	"strconv"
 	"unicode/utf8"
 )
@@ -165,7 +164,7 @@ func appendBareItem(b []byte, v Value) ([]byte, error) {
 	case Integer:
 		return appendInteger(b, int64(v))
 	case Decimal:
-		return appendDecimal(b, float64(v))
+		return appendDecimal(b, v), nil
 	case String:
 		return appendString(b, string(v))
 	case Token:
@@ -195,40 +194,36 @@ func appendInteger(b []byte, n int64) ([]byte, error) {
 	return strconv.AppendInt(b, n, 10), nil
 }
 
-// appendDecimal implements Section 4.1.5. The fractional component is
-// rounded to three decimal places, ties to even.
-func appendDecimal(b []byte, f float64) ([]byte, error) {
-	if math.IsNaN(f) || math.IsInf(f, 0) {
-		return nil, fmt.Errorf("sfv: decimal %v is not a number", f)
-	}
-	scaled := math.RoundToEven(f * 1000)
-	// For any parser-producible decimal (at most 12 integer and 3
-	// fractional digits), scaled recovers the exact value: |f| <
-	// 10¹², so representing the decimal as a float64 contributes
-	// error below 6.2e-5×1000, the multiplication rounds with error
-	// at most half an ulp (0.0625 below 10¹⁵), and the target
-	// integer itself is exactly representable, being below 2⁵³.
-	// The combined error is under 0.13, well inside the 0.5 that
-	// rounding to nearest tolerates.
-	if math.Abs(scaled) >= 1e15 {
-		return nil, fmt.Errorf("sfv: decimal %v out of range", f)
-	}
-	n := int64(scaled)
+// appendDecimal implements Section 4.1.5. A Decimal already holds at most
+// three fractional digits within range, so the rounding of step 2 and the
+// range check of step 3 have both happened at construction and there is
+// nothing here that can fail.
+func appendDecimal(b []byte, d Decimal) []byte {
+	n := d.millis
+	// Step 5 tests the value after rounding, so a value that rounded to zero
+	// is not negative and carries no sign.
 	if n < 0 {
 		b = append(b, '-')
 		n = -n
 	}
 	b = strconv.AppendInt(b, n/1000, 10)
 	b = append(b, '.')
+	// Step 9 emits only the significant fractional digits, so trailing zeros
+	// are dropped. Writing the three digits directly avoids formatting into a
+	// scratch buffer just to trim it.
 	frac := n % 1000
 	if frac == 0 {
-		return append(b, '0'), nil
+		return append(b, '0') // step 8
 	}
-	digits := strconv.AppendInt(nil, 1000+frac, 10)[1:] // zero-padded to 3
-	for len(digits) > 1 && digits[len(digits)-1] == '0' {
-		digits = digits[:len(digits)-1]
+	hundredths, tenths, thousandths := byte(frac/100), byte(frac/10%10), byte(frac%10)
+	b = append(b, '0'+hundredths)
+	if tenths != 0 || thousandths != 0 {
+		b = append(b, '0'+tenths)
 	}
-	return append(b, digits...), nil
+	if thousandths != 0 {
+		b = append(b, '0'+thousandths)
+	}
+	return b
 }
 
 // appendString implements Section 4.1.6.

@@ -396,11 +396,10 @@ done:
 	if p.i-dot-1 > 3 {
 		return nil, p.err("too many digits after decimal point")
 	}
-	f, err := strconv.ParseFloat(p.s[start:p.i], 64)
-	if err != nil {
-		return nil, p.err("invalid decimal")
-	}
-	return Decimal(f), nil
+	// The digits are already validated: at most 12 before the point and at
+	// most three after. Converting them directly keeps the value exact, where
+	// going through a float64 would not represent most of them.
+	return Decimal{millis: decimalMillis(p.s[start] == '-', p.s[numStart:dot], p.s[dot+1:p.i])}, nil
 }
 
 // parseString implements Section 4.2.5.
